@@ -1,98 +1,72 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Icon } from '@/components/icons';
+import { Button, Screen, Txt } from '@/components/ui';
+import { colors } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
+export default function Index() {
+  const { status, reloadProfile } = useAuth();
+
+  if (!isSupabaseConfigured) {
     return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
+      <Message
+        title="Connect Supabase"
+        body="Copy .env.example to .env, add your project URL and publishable key, then restart the dev server."
+      />
     );
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  if (status === 'guest') return <Redirect href="/welcome" />;
+  if (status === 'recovering') return <Redirect href="/new-password" />;
+  if (status === 'needsSetup') return <Redirect href="/setup" />;
+  if (status === 'ready') return <Redirect href="/home" />;
+  if (status === 'error') {
+    return (
+      <Message
+        title="We couldn't load your profile"
+        body="Check your connection and try again.">
+        <Button title="Try again" onPress={reloadProfile} />
+        <Button
+          title="Sign out"
+          outline
+          onPress={() => supabase.auth.signOut({ scope: 'local' })}
+        />
+      </Message>
+    );
+  }
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <View style={styles.splash}>
+      <Icon name="pulse" size={116} color={colors.white} strokeWidth={2.4} />
+    </View>
   );
 }
 
-export default function HomeScreen() {
+function Message({
+  title,
+  body,
+  children,
+}: React.PropsWithChildren<{ title: string; body: string }>) {
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+    <Screen contentStyle={styles.message}>
+      <Txt variant="title" center>
+        {title}
+      </Txt>
+      <Txt center color={colors.muted}>
+        {body}
+      </Txt>
+      {children}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  splash: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    backgroundColor: colors.brand,
   },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  message: { justifyContent: 'center', gap: 16 },
 });
